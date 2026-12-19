@@ -11,7 +11,7 @@ import java.io.*;
 
 public class MainActivity extends Activity {
  Server server;
- public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);try{server=new Server();server.start(5000,false);WebView w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);setContentView(w);w.loadUrl("http://127.0.0.1:8080/?host="+server.secret);}catch(Exception e){android.widget.TextView t=new android.widget.TextView(this);t.setText("Server error: "+e);setContentView(t);}}
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);try{server=new Server();server.start(5000,false);WebView w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);w.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);w.clearCache(true);setContentView(w);w.loadUrl("http://127.0.0.1:8080/?host="+server.secret);}catch(Exception e){android.widget.TextView t=new android.widget.TextView(this);t.setText("Server error: "+e);setContentView(t);}}
  protected void onDestroy(){if(server!=null)server.stop();super.onDestroy();}
  String addresses(){StringBuilder s=new StringBuilder();try{for(NetworkInterface n:Collections.list(NetworkInterface.getNetworkInterfaces()))for(InetAddress a:Collections.list(n.getInetAddresses()))if(a instanceof Inet4Address&&!a.isLoopbackAddress())s.append("http://").append(a.getHostAddress()).append(":8080  ");}catch(Exception e){}return s.toString();}
  class Server extends NanoHTTPD {
@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
  Response json(JSONObject o){Response r=newFixedLengthResponse(Response.Status.OK,"application/json",o.toString());r.addHeader("Cache-Control","no-store");return r;}
  JSONObject state(Room r)throws Exception{JSONObject o=new JSONObject();o.put("locked",r.locked);o.put("players",new JSONObject(r.players));o.put("queue",new JSONArray(r.queue));return o;}
  public synchronized Response serve(IHTTPSession s){try{
- String path=s.getUri(); if(path.equals("/"))return newChunkedResponse(Response.Status.OK,"text/html; charset=utf-8",getAssets().open("index.html"));
+ String path=s.getUri(); if(path.equals("/")){Response page=newChunkedResponse(Response.Status.OK,"text/html; charset=utf-8",getAssets().open("index.html"));page.addHeader("Cache-Control","no-store, no-cache, must-revalidate");return page;}
  if(path.equals("/logo.webp"))return newChunkedResponse(Response.Status.OK,"image/webp",getAssets().open("logo.webp"));
  if(!path.equals("/api"))return newFixedLengthResponse(Response.Status.NOT_FOUND,"text/plain","Not found");
  Map<String,String> p=s.getParms();String action=p.get("action"),code=p.get("room"),id=p.get("id");boolean host=secret.equals(p.get("host"))&&"127.0.0.1".equals(s.getRemoteIpAddress());
