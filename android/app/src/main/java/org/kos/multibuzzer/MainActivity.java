@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
  public synchronized Response serve(IHTTPSession s){try{
  String path=s.getUri(); if(path.equals("/")){Response page=newChunkedResponse(Response.Status.OK,"text/html; charset=utf-8",getAssets().open("index.html"));page.addHeader("Cache-Control","no-store, no-cache, must-revalidate");return page;}
  if(path.equals("/logo.webp"))return newChunkedResponse(Response.Status.OK,"image/webp",getAssets().open("logo.webp"));
+ if(path.equals("/qr.svg")){String url=s.getParms().get("url");if(url==null||url.length()>200)throw new Exception("Invalid QR URL");com.google.zxing.common.BitMatrix m=new com.google.zxing.qrcode.QRCodeWriter().encode(url,com.google.zxing.BarcodeFormat.QR_CODE,200,200);StringBuilder svg=new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' shape-rendering='crispEdges'><rect width='200' height='200' fill='white'/><path fill='black' d='");for(int y=0;y<200;y++)for(int x=0;x<200;x++)if(m.get(x,y))svg.append("M").append(x).append(" ").append(y).append("h1v1h-1z");svg.append("'/></svg>");return newFixedLengthResponse(Response.Status.OK,"image/svg+xml",svg.toString());}
  if(!path.equals("/api"))return newFixedLengthResponse(Response.Status.NOT_FOUND,"text/plain","Not found");
  Map<String,String> p=s.getParms();String action=p.get("action"),code=p.get("room"),id=p.get("id");boolean host=secret.equals(p.get("host"))&&"127.0.0.1".equals(s.getRemoteIpAddress());
  if(!"state".equals(action)&&s.getMethod()!=Method.POST)throw new Exception("POST required");
