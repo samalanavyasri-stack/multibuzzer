@@ -1,0 +1,38 @@
+package org.kos.multibuzzer;
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.WebView;
+import android.view.WindowManager;
+import fi.iki.elonen.NanoHTTPD;
+import org.json.*;
+import java.util.*;
+import java.net.*;
+import java.io.*;
+
+public class MainActivity extends Activity {
+ Server server;
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);try{server=new Server();server.start(5000,false);WebView w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);setContentView(w);w.loadUrl("http://127.0.0.1:8080/?host="+server.secret);}catch(Exception e){android.widget.TextView t=new android.widget.TextView(this);t.setText("Server error: "+e);setContentView(t);}}
+ protected void onDestroy(){if(server!=null)server.stop();super.onDestroy();}
+ String addresses(){StringBuilder s=new StringBuilder();try{for(NetworkInterface n:Collections.list(NetworkInterface.getNetworkInterfaces()))for(InetAddress a:Collections.list(n.getInetAddresses()))if(a instanceof Inet4Address&&!a.isLoopbackAddress())s.append("http://").append(a.getHostAddress()).append(":8080  ");}catch(Exception e){}return s.toString();}
+ class Server extends NanoHTTPD {
+ final String secret=UUID.randomUUID().toString(); final Map<String,Room> rooms=new HashMap<>();
+ Server(){super(8080);}
+ class Room {boolean locked=false; LinkedHashMap<String,String> players=new LinkedHashMap<>(); ArrayList<String> queue=new ArrayList<>();}
+ Response json(JSONObject o){Response r=newFixedLengthResponse(Response.Status.OK,"application/json",o.toString());r.addHeader("Cache-Control","no-store");return r;}
+ JSONObject state(Room r)throws Exception{JSONObject o=new JSONObject();o.put("locked",r.locked);o.put("players",new JSONObject(r.players));o.put("queue",new JSONArray(r.queue));return o;}
+ public synchronized Response serve(IHTTPSession s){try{
+ String path=s.getUri(); if(path.equals("/"))return newChunkedResponse(Response.Status.OK,"text/html; charset=utf-8",getAssets().open("index.html"));
+ if(path.equals("/logo.webp"))return newChunkedResponse(Response.Status.OK,"image/webp",getAssets().open("logo.webp"));
+ if(!path.equals("/api"))return newFixedLengthResponse(Response.Status.NOT_FOUND,"text/plain","Not found");
+ Map<String,String> p=s.getParms();String action=p.get("action"),code=p.get("room"),id=p.get("id");boolean host=secret.equals(p.get("host"))&&"127.0.0.1".equals(s.getRemoteIpAddress());
+ if(!"state".equals(action)&&s.getMethod()!=Method.POST)throw new Exception("POST required");
+ JSONObject o=new JSONObject();
+ if("create".equals(action)&&host){if(rooms.size()>=50)throw new Exception("Room limit");do{code=UUID.randomUUID().toString().substring(0,6).toUpperCase(Locale.US);}while(rooms.containsKey(code));rooms.put(code,new Room());o.put("room",code);o.put("addresses",addresses());return json(o);}
+ Room r=rooms.get(code);if(r==null)throw new Exception("Room not found");
+ if("join".equals(action)){String name=p.get("name");if(name==null||name.trim().isEmpty()||name.length()>40||r.players.size()>=100)throw new Exception("Invalid name or room full");id=UUID.randomUUID().toString();r.players.put(id,name.trim());o=state(r);o.put("id",id);return json(o);}
+ if("buzz".equals(action)&&r.players.containsKey(id)&&!r.locked&&!r.queue.contains(id))r.queue.add(id);
+ if(host){if("lock".equals(action))r.locked=!r.locked;if("reset".equals(action))r.queue.clear();if("remove".equals(action)){r.players.remove(id);r.queue.remove(id);}}
+ return json(state(r));
+ }catch(Exception e){try{return json(new JSONObject().put("error",e.getMessage()));}catch(Exception ignored){return newFixedLengthResponse("Error");}}}
+ }
+}
