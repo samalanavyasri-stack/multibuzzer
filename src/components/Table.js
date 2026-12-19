@@ -62,6 +62,8 @@ export default function Table(game) {
     }
 
     queueRef.current = game.G.queue;
+    // This effect intentionally reacts only to server queue changes, not local buzz or sound state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.G.queue]);
 
   const attemptBuzz = () => {
