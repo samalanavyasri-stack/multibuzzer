@@ -5,7 +5,7 @@
   "license": "MIT",
   "repository": "https://github.com/wsun/multibuzzer",
   "engines": {
-    "node": "20.12.2"
+    "node": "26.x"
   },
   "scripts": {
     "start": "node -r esm src/server.js",
